@@ -14,16 +14,26 @@ const CHECK_TONES = {
 // The credentials, as their administrators read and test them: searched,
 // filtered by type, sorted and paged by the api. A test asked is read again
 // until it is answered, its reason in the marker's tooltip.
+//
+// The platform's by default; another set of them where the page reads it
+// (`endpoint` of `_api/credential/`, its `filters` — a project's own, say),
+// filtered by type when `types` are given.
 export default {
   extends: AbstractPlatformEntityTable,
 
   template: '#vue-template-wexample-symfony-wallet-ds-bundle-components-credential-table-credential-table',
 
   props: {
-    // The kinds of credential: value, label.
+    // The kinds of credential: value, label. None, no filter by type.
     types: {
       type: Array,
-      required: true
+      default: () => []
+    },
+    // The endpoint of `_api/credential/` they are read from; none, the
+    // platform's list.
+    endpoint: {
+      type: String,
+      default: null
     }
   },
 
@@ -33,9 +43,9 @@ export default {
     return {
       searchPlaceholder: t('search'),
       defaultSort: { key: 'title', direction: 'asc' },
-      barFilters: [
-        { key: 'type', label: t('column.type'), multiple: true, options: this.types.map((type) => ({ value: type.value, label: type.label })) }
-      ]
+      barFilters: this.types.length
+        ? [{ key: 'type', label: t('column.type'), multiple: true, options: this.types.map((type) => ({ value: type.value, label: type.label })) }]
+        : []
     };
   },
 
@@ -58,15 +68,21 @@ export default {
       return Credential;
     },
 
+    getEntitiesFetchParams() {
+      return this.endpoint ? { endpoint: this.endpoint } : undefined;
+    },
+
+    // One state a set read: the platform's, a project's.
     getStateKey() {
-      return 'credentials';
+      return this.endpoint ? `credentials-${this.endpoint}-${JSON.stringify(this.filters ?? {})}` : 'credentials';
     },
 
     getColumnsConfiguration() {
       const t = (key) => this.trans(`${T}${key}`);
 
       return [
-        { key: 'title', label: t('column.title'), sortable: true },
+        // Opened by its own action: its edition.
+        { key: 'title', label: t('column.title'), sortable: true, link: ['open', 'edit'] },
         { key: 'type', label: t('column.type'), align: 'center', sortable: true, format: (value, row) => row?.typeTitle ?? value },
         { key: 'target', label: t('column.target'), cell: 'code', secondary: true },
         {
