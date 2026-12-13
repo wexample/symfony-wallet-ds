@@ -16,9 +16,9 @@ A test asked from the edit page goes through `_api/credential/check/{id}`, which
 
 An application scoping credentials its own way — a project's — draws them with the same table, from an endpoint of its own under `_api/credential/`:
 
-```twig
+{% raw %}```twig
 {{ vue(render_pass, '@WexampleSymfonyWalletDsBundle/components/credential-table', { endpoint: 'project', types: credential_types, filters: { project: project.id ~ '' } }) }}
-```
+```{% endraw %}
 
 Its rows' actions come from `CredentialActionsService::build()`, given the set's prefix and route parameters: each set routes them as `<prefix>credential_<action>` — `check`, `delete`, `edit` — and names its CSRF tokens the same.
 
