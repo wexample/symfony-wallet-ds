@@ -89,7 +89,8 @@ class CredentialForm extends AbstractPlatformForm
 
             if ($parameter->secret) {
                 $form->add(self::PARAMETER_FIELD_PREFIX.$name, PasswordInputType::class, $fieldOptions + [
-                    'help' => $credential->getParameterValue($name) ? '@form::field.secret.help' : null,
+                    // The form's own domain, which the theme translates help in.
+                    'help' => $credential->getParameterValue($name) ? 'field.secret.help' : null,
                     'always_empty' => true,
                 ]);
             } elseif ($parameter->choices) {
