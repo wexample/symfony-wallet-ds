@@ -55,7 +55,7 @@ final class CredentialController extends AbstractPagesController
     public function index(CredentialTypeRegistry $typeRegistry): Response
     {
         return $this->renderPage('index', [
-            'credential_types' => self::getTypeChoices($typeRegistry),
+            'credential_types' => $typeRegistry->getChoices(),
         ]);
     }
 
@@ -146,19 +146,6 @@ final class CredentialController extends AbstractPagesController
 
         // An internal one alone (AbstractCredential::isInternal).
         return $credential?->isInternal() ? $credential : throw $this->createNotFoundException();
-    }
-
-    /** @return list<array{value: string, label: string, icon: string}> The types, for the list's menu and its filter. */
-    private static function getTypeChoices(CredentialTypeRegistry $typeRegistry): array
-    {
-        return array_map(
-            static fn (string $type): array => [
-                'value' => $type,
-                'label' => $typeRegistry->getLabel($type),
-                'icon' => $typeRegistry->getIcon($type) ?? 'ph:bold/key',
-            ],
-            $typeRegistry->names()
-        );
     }
 
     /** Said in a toast on the page the redirect reaches, once. */

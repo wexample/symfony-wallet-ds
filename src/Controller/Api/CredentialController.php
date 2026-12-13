@@ -7,7 +7,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Constraints\Type;
 use Wexample\SymfonyApi\Api\Attribute\QueryOption\CustomQueryOption;
@@ -21,18 +20,21 @@ use Wexample\SymfonyHelpers\Controller\AbstractController;
 use Wexample\SymfonyHelpers\Helper\RoleHelper;
 use Wexample\SymfonyHelpers\Helper\VariableHelper;
 use Wexample\SymfonyWallet\Entity\AbstractCredential;
+use Wexample\SymfonyWallet\Security\Voter\CredentialVoter;
 use Wexample\SymfonyWallet\Service\CredentialCheckService;
 use Wexample\SymfonyWallet\Service\CredentialPresenter;
 use Wexample\SymfonyWallet\Service\CredentialUsageService;
-use Wexample\SymfonyWalletDs\Controller\Pages\CredentialController as PagesCredentialController;
+use Wexample\SymfonyWalletDs\Service\CredentialActionsService;
 
 /**
- * The credentials, on the session, as their administrators read them: with
- * their last test, what names them and the actions their row offers; a test
- * asked from a page, and its outcome read until it is answered.
+ * The credentials, on the session: the platform's list, as its administrators
+ * read it — with their last test, what names them and the actions their row
+ * offers —; a test asked from a page, and its outcome read until it is
+ * answered, by whoever manages that credential (CredentialVoter): an
+ * administrator, or the account holding it.
  */
 #[Route(path: '_api/credential/', name: 'api_credential_')]
-#[IsGranted(RoleHelper::ROLE_ADMIN)]
+#[IsGranted(RoleHelper::ROLE_USER)]
 class CredentialController extends AbstractApiController
 {
     final public const string ROUTE_LIST = 'list';
@@ -55,12 +57,13 @@ class CredentialController extends AbstractApiController
     #[SearchQueryOption]
     #[SortQueryOption(allowed: ['title', 'type', 'checkedAt'], default: 'title')]
     #[CustomQueryOption(key: 'type', constraint: new Type(type: VariableHelper::VARIABLE_TYPE_STRING))]
+    #[IsGranted(RoleHelper::ROLE_ADMIN)]
     public function list(
         Request $request,
         EntityManagerInterface $entityManager,
         CredentialPresenter $presenter,
         CredentialUsageService $usageService,
-        CsrfTokenManagerInterface $csrfTokenManager,
+        CredentialActionsService $actionsService,
     ): ApiResponse {
         $builder = $entityManager->getRepository($this->credentialClass)->createQueryBuilder('credential');
 
@@ -83,44 +86,9 @@ class CredentialController extends AbstractApiController
         return self::apiResponseQueryPage(
             $request,
             $builder,
-            function (array $credentials) use ($presenter, $usageService, $csrfTokenManager): array {
+            function (array $credentials) use ($presenter, $usageService, $actionsService): array {
                 $usages = $usageService->countUsages($credentials);
-                $actions = [];
-
-                /** @var AbstractCredential $credential */
-                foreach ($credentials as $credential) {
-                    $id = (string) $credential->getId();
-
-                    $actions[$id][] = [
-                        'href' => $this->generateUrl(PagesCredentialController::ROUTE_CHECK, ['id' => $id]),
-                        'method' => 'post',
-                        'token' => $csrfTokenManager->getToken(PagesCredentialController::CSRF_CHECK)->getValue(),
-                        'icon' => 'ph:bold/plugs-connected',
-                        'label' => 'Test',
-                    ];
-
-                    if (0 === $usages[$id]) {
-                        $actions[$id][] = [
-                            'href' => $this->generateUrl(PagesCredentialController::ROUTE_DELETE, ['id' => $id]),
-                            'method' => 'post',
-                            'token' => $csrfTokenManager->getToken(PagesCredentialController::CSRF_DELETE)->getValue(),
-                            'icon' => 'ph:bold/trash',
-                            'label' => 'Delete',
-                            'confirm' => [
-                                'title' => 'Delete '.$credential->getTitle(),
-                                'message' => 'Its parameters are lost; nothing uses it.',
-                                'accept' => 'Delete',
-                            ],
-                        ];
-                    }
-
-                    $actions[$id][] = [
-                        'href' => $this->generateUrl(PagesCredentialController::ROUTE_EDIT, ['id' => $id]),
-                        'target' => 'panel',
-                        'icon' => 'ph:bold/pencil-simple',
-                        'label' => 'Edit',
-                    ];
-                }
+                $actions = $actionsService->build($credentials, $usages);
 
                 return $presenter->presentCollection($credentials, ['usages' => $usages, 'actions' => $actions]);
             },
@@ -144,8 +112,12 @@ class CredentialController extends AbstractApiController
         return self::apiResponseSuccess(data: $checkService->getOutcome($this->findCredential($id, $entityManager)));
     }
 
+    /** One its reader manages (CredentialVoter): the platform's for an administrator, its own for an account. */
     private function findCredential(string $id, EntityManagerInterface $entityManager): AbstractCredential
     {
-        return $entityManager->getRepository($this->credentialClass)->find($id) ?? throw new NotFoundHttpException('No credential '.$id);
+        $credential = $entityManager->getRepository($this->credentialClass)->find($id) ?? throw new NotFoundHttpException('No credential '.$id);
+        $this->denyAccessUnlessGranted(CredentialVoter::MANAGE, $credential);
+
+        return $credential;
     }
 }
