@@ -1,7 +1,7 @@
 {
   "name": "wexample/symfony-wallet-ds",
   "description": "Design-system screens for symfony-wallet: the credentials listed with their last test, added by type, edited without showing a secret again, tested, removed when unused",
-  "version": "4.0.4",
+  "version": "4.0.5",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -16,7 +16,7 @@
     "wexample/symfony-design-system": ">=61.0.0",
     "wexample/symfony-platform-ds": ">=1.0.0",
     "wexample/symfony-helpers": ">=20.0.0",
-    "wexample/symfony-loader": ">=37.0.0",
+    "wexample/symfony-loader": ">=38.0.0",
     "wexample/symfony-forms": ">=24.0.0"
   },
   "repositories": [
